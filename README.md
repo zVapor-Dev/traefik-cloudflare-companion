@@ -126,7 +126,7 @@ Create a [scoped API token](https://dash.cloudflare.com/profile/api-tokens) with
 
 ## Discovery
 
-Hosts are taken from `Host()` matchers only. `HostRegexp`, `HostSNI`, `PathPrefix` and header values in a rule are ignored. Records are only created or updated, never deleted.
+Hosts are taken from `Host()` matchers on HTTP routers and `HostSNI()` matchers on TCP routers (for example `traefik.tcp.routers.ldaps.rule=HostSNI(`ldap.example.com`)`). Catch-all and wildcard values such as `HostSNI(`*`)` are skipped, and `HostRegexp`, `HostSNIRegexp`, `PathPrefix` and header values are ignored. `DOMAINn_EXCLUDED_SUB_DOMAINS` applies to both. Records are only created or updated, never deleted.
 
 ### Docker
 

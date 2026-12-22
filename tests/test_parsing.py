@@ -19,6 +19,12 @@ def dom(name="example.com", excluded=None):
     ("Host(`a.example.com`) && PathPrefix(`/api`)", ["a.example.com"]),
     ("HostRegexp(`{sub:[a-z]+}.example.com`)", []),
     ("HostSNI(`*`)", []),
+    ("HostSNI(`ldap.example.com`)", ["ldap.example.com"]),
+    ("HostSNI(`a.example.com`, `b.example.com`)", ["a.example.com", "b.example.com"]),
+    ("HostSNI(`a.example.com`) || HostSNI(`*`)", ["a.example.com"]),
+    ("HostSNI(`*.example.com`)", []),
+    ("HostSNIRegexp(`^.+\\.example\\.com$`)", []),
+    ("Host(`*.example.com`)", []),
     ("Host(`a.example.com`) && Header(`X-Test`, `value`)", ["a.example.com"]),
     ("Host(`a.example.com`) || Host(`a.example.com`)", ["a.example.com"]),
 ])
@@ -63,6 +69,39 @@ def test_hosts_from_labels_v2():
         "traefik.http.services.app.loadbalancer.server.port": "80",
     }
     assert tcc.hosts_from_labels(labels, make_config()) == ["app.example.com", "www.example.com"]
+
+
+def test_hosts_from_labels_tcp_hostsni():
+    # Same shape as an Authentik LDAP outpost: a catch-all TCP router plus an SNI router
+    labels = {
+        "traefik.enable": "true",
+        "traefik.tcp.routers.ldap.rule": "HostSNI(`*`)",
+        "traefik.tcp.routers.ldap.entrypoints": "ldap",
+        "traefik.tcp.routers.ldaps.rule": "HostSNI(`ldap.example.com`)",
+        "traefik.tcp.routers.ldaps.tls": "true",
+        "traefik.tcp.services.ldap.loadbalancer.server.port": "3389",
+    }
+    assert tcc.hosts_from_labels(labels, make_config()) == ["ldap.example.com"]
+
+
+def test_hosts_from_labels_tcp_catch_all_only():
+    labels = {"traefik.tcp.routers.pg.rule": "HostSNI(`*`)"}
+    assert tcc.hosts_from_labels(labels, make_config()) == []
+
+
+def test_hostsni_host_still_respects_excluded_sub_domains():
+    records = FakeCF()
+    doms = [{"name": "example.com", "zone_id": "z1", "ttl": 1, "proxied": True,
+             "target_domain": "target.example.com", "comment": None, "excluded_sub_domains": ["int", "home"]}]
+    companion = tcc.Companion(make_config(DRY_RUN="false"), records, doms, [], [])
+    labels = {
+        "traefik.tcp.routers.a.rule": "HostSNI(`db.int.example.com`)",
+        "traefik.tcp.routers.b.rule": "HostSNI(`home.example.com`)",
+        "traefik.tcp.routers.c.rule": "HostSNI(`ldap.example.com`)",
+    }
+    for host in tcc.hosts_from_labels(labels, make_config()):
+        companion.point_domain(host)
+    assert [r["name"] for r in records.created] == ["ldap.example.com"]
 
 
 def test_hosts_from_labels_handles_none():
