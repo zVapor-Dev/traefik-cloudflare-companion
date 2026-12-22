@@ -1,3 +1,9 @@
+## 8.1.0 2026-12-22 <zVapor-Dev@github>
+
+   ### Added
+      - TCP routers: hostnames in `HostSNI(`a.example.com`)` rules (for example `traefik.tcp.routers.<name>.rule` labels) now get a record, the same as `Host()` on HTTP routers. `HostSNI(`*`)` and other wildcard or catch-all values are skipped, and `DOMAINn_EXCLUDED_SUB_DOMAINS` still applies. No configuration change needed
+
+
 ## 8.0.0 2026-10-22 <zVapor-Dev@github>
 
 First stable release of the maintained successor. Changes since 8.0.0-BETA:
