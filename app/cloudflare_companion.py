@@ -23,7 +23,8 @@ __version__ = os.environ.get("IMAGE_VERSION", "dev")
 SECRETS_DIR = "/run/secrets"
 RX_DOMAIN_VAR = re.compile(r"^DOMAIN[0-9]+$", re.IGNORECASE)
 RX_HOSTNAME = re.compile(r"^[A-Za-z0-9.\-]+$")
-RX_V2_HOST_MATCHER = re.compile(r"\bHost\(([^)]*)\)")
+# Host(`a`) on HTTP routers and HostSNI(`a`) on TCP routers. HostRegexp/HostSNIRegexp do not match.
+RX_V2_HOST_MATCHER = re.compile(r"\bHost(?:SNI)?\(([^)]*)\)")
 RX_V2_BACKTICK = re.compile(r"`([^`]*)`")
 RX_V1_RULE_LABEL = re.compile(r"traefik.*\.frontend\.rule")
 RX_V2_RULE_LABEL = re.compile(r"traefik.*?\.rule")
@@ -219,7 +220,11 @@ def extract_hosts_v1(rule):
 
 
 def extract_hosts_v2(rule):
-    """Hosts from Host(`a`) matchers in a Traefik v2/v3 rule. HostRegexp/HostSNI are ignored."""
+    """Hosts from Host(`a`) and HostSNI(`a`) matchers in a Traefik v2/v3 rule.
+
+    HostRegexp/HostSNIRegexp are ignored, and so are catch-all or wildcard values such as
+    HostSNI(`*`) or Host(`*.example.com`): only plain hostnames pass RX_HOSTNAME.
+    """
     hosts = []
     for matcher in RX_V2_HOST_MATCHER.finditer(rule):
         for host in RX_V2_BACKTICK.findall(matcher.group(1)):
